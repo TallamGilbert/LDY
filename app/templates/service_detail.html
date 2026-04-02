@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <img class="img-fluid rounded shadow-sm"
+                     src="{% if service.image %}{{ url_for('static', filename=service.image) }}{% else %}https://via.placeholder.com/900x600?text=Service{% endif %}"
+                     alt="{{ service.name }}">
+            </div>
+            <div class="col-lg-6">
+                <h1 class="h3">{{ service.name }}</h1>
+                <p>{{ service.description }}</p>
+                <p class="fw-bold fs-4">USD {{ "%.2f"|format(service.unit_price) }} / unit</p>
+                <a class="btn btn-success btn-lg" href="{{ url_for('buy_service', service_id=service.id) }}">Pay Now</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

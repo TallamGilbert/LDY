@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#eef3ff"/>
+  <rect x="130" y="140" width="940" height="500" rx="30" fill="#ffffff" stroke="#c7d8ff" stroke-width="10"/>
+  <rect x="180" y="185" width="840" height="80" rx="16" fill="#3753d6"/>
+  <circle cx="280" cy="225" r="14" fill="#ffffff"/>
+  <circle cx="330" cy="225" r="14" fill="#ffffff"/>
+  <circle cx="410" cy="390" r="150" fill="#d9e3ff" stroke="#3753d6" stroke-width="18"/>
+  <circle cx="790" cy="390" r="150" fill="#d9e3ff" stroke="#3753d6" stroke-width="18"/>
+  <rect x="930" y="310" width="70" height="145" rx="10" fill="#ffffff" stroke="#3753d6" stroke-width="8"/>
+  <text x="155" y="715" fill="#1e2e73" font-size="50" font-family="Arial, sans-serif" font-weight="700">Coin-Operated Washer Pro 15kg</text>
+</svg>

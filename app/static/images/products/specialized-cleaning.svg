@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#ecfff7"/>
+  <rect x="250" y="240" width="520" height="290" rx="32" fill="#17a673"/>
+  <rect x="760" y="300" width="95" height="175" rx="18" fill="#0f7f58"/>
+  <circle cx="380" cy="580" r="52" fill="#0f7f58"/>
+  <circle cx="660" cy="580" r="52" fill="#0f7f58"/>
+  <path d="M740 310 C860 220,980 240,1040 335" fill="none" stroke="#0f7f58" stroke-width="18"/>
+  <rect x="1025" y="315" width="36" height="70" rx="10" fill="#0f7f58"/>
+  <circle cx="1043" cy="400" r="16" fill="#0f7f58"/>
+  <circle cx="910" cy="190" r="18" fill="#53d4a6"/>
+  <circle cx="950" cy="165" r="12" fill="#53d4a6"/>
+  <circle cx="985" cy="200" r="9" fill="#53d4a6"/>
+  <text x="180" y="715" fill="#0a5b40" font-size="50" font-family="Arial, sans-serif" font-weight="700">Upholstery Spot Extractor</text>
+</svg>

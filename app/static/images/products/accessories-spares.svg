@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#fff8ec"/>
+  <rect x="220" y="200" width="760" height="430" rx="24" fill="#ffd489" stroke="#f0ab3a" stroke-width="10"/>
+  <rect x="220" y="200" width="760" height="95" rx="24" fill="#f0ab3a"/>
+  <rect x="500" y="150" width="200" height="70" rx="18" fill="#d88f1f"/>
+  <g fill="#ffffff">
+    <circle cx="360" cy="390" r="68"/>
+    <circle cx="600" cy="390" r="68"/>
+    <circle cx="840" cy="390" r="68"/>
+  </g>
+  <g fill="#d88f1f">
+    <circle cx="360" cy="390" r="24"/>
+    <circle cx="600" cy="390" r="24"/>
+    <circle cx="840" cy="390" r="24"/>
+  </g>
+  <rect x="310" y="490" width="580" height="90" rx="20" fill="#ffffff"/>
+  <text x="190" y="715" fill="#7f4f00" font-size="50" font-family="Arial, sans-serif" font-weight="700">Universal Spare Parts Kit</text>
+</svg>

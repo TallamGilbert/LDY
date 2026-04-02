@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#edfef5"/>
+  <rect x="250" y="110" width="700" height="580" rx="34" fill="#ffffff" stroke="#bdeed2" stroke-width="10"/>
+  <rect x="300" y="165" width="600" height="88" rx="18" fill="#15a66e"/>
+  <circle cx="370" cy="209" r="16" fill="#ffffff"/>
+  <circle cx="430" cy="209" r="16" fill="#ffffff"/>
+  <circle cx="600" cy="420" r="200" fill="#daf8e9" stroke="#15a66e" stroke-width="22"/>
+  <circle cx="600" cy="420" r="105" fill="#88e3b8"/>
+  <path d="M600 320 C670 350,690 470,590 525 C520 560,475 470,500 410 C520 360,550 325,600 320Z" fill="#35c58d"/>
+  <text x="170" y="700" fill="#0f5a3c" font-size="52" font-family="Arial, sans-serif" font-weight="700">Industrial Dryer 10kg</text>
+</svg>

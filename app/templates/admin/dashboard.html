@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-4">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3">Admin Dashboard</h1>
+            <a href="{{ url_for('admin_logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3"><div class="card p-3 shadow-sm"><small>Products</small><h3>{{ product_count }}</h3></div></div>
+            <div class="col-6 col-md-3"><div class="card p-3 shadow-sm"><small>Services</small><h3>{{ service_count }}</h3></div></div>
+            <div class="col-6 col-md-3"><div class="card p-3 shadow-sm"><small>Orders</small><h3>{{ order_count }}</h3></div></div>
+            <div class="col-6 col-md-3"><div class="card p-3 shadow-sm"><small>Paid</small><h3>{{ paid_count }}</h3></div></div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('admin_products') }}" class="btn btn-primary">Manage Products</a>
+            <a href="{{ url_for('admin_services') }}" class="btn btn-success">Manage Services</a>
+            <a href="{{ url_for('admin_orders') }}" class="btn btn-dark">Manage Orders</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

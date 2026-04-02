@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-4">
+    <div class="container">
+        <h1 class="h3 mb-3">Manage Services</h1>
+        <a class="btn btn-outline-secondary btn-sm mb-3" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5">Add Service</h2>
+                        <form method="post" enctype="multipart/form-data">
+                            {{ form.hidden_tag() }}
+                            <div class="mb-2">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}</div>
+                            <div class="mb-2">{{ form.slug.label(class="form-label") }}{{ form.slug(class="form-control") }}</div>
+                            <div class="mb-2">{{ form.description.label(class="form-label") }}{{ form.description(class="form-control", rows=3) }}</div>
+                            <div class="mb-2">{{ form.unit_price.label(class="form-label") }}{{ form.unit_price(class="form-control") }}</div>
+                            <div class="mb-2">{{ form.image.label(class="form-label") }}{{ form.image(class="form-control") }}</div>
+                            <div class="form-check mb-3">{{ form.active(class="form-check-input") }}{{ form.active.label(class="form-check-label") }}</div>
+                            {{ form.submit(class="btn btn-success w-100") }}
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle">
+                        <thead><tr><th>Name</th><th>Unit Price</th><th>Actions</th></tr></thead>
+                        <tbody>
+                        {% for s in services %}
+                            <tr>
+                                <td>{{ s.name }}</td>
+                                <td>USD {{ "%.2f"|format(s.unit_price) }}</td>
+                                <td class="d-flex gap-2">
+                                    <a href="{{ url_for('admin_edit_service', service_id=s.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <form method="post" action="{{ url_for('admin_delete_service', service_id=s.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this service?')">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#fff6eb"/>
+  <path d="M260 520 C310 350,460 260,670 270 C810 276,920 360,960 520 L260 520Z" fill="#2f90e8"/>
+  <path d="M360 520 C410 385,500 320,650 324 C760 326,840 384,880 520 L360 520Z" fill="#5eb2f3"/>
+  <rect x="465" y="220" width="250" height="82" rx="24" fill="#ffd18a"/>
+  <circle cx="735" cy="258" r="15" fill="#ffffff"/>
+  <circle cx="780" cy="258" r="15" fill="#ffffff"/>
+  <path d="M720 176 C738 126,778 126,796 176" fill="none" stroke="#9fc9ef" stroke-width="8"/>
+  <path d="M765 176 C783 126,823 126,841 176" fill="none" stroke="#9fc9ef" stroke-width="8"/>
+  <text x="220" y="680" fill="#8a4b00" font-size="54" font-family="Arial, sans-serif" font-weight="700">Steam Iron Deluxe</text>
+</svg>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-4">
+    <div class="container">
+        <h1 class="h3 mb-3">Manage Orders</h1>
+        <a class="btn btn-outline-secondary btn-sm mb-3" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Ref</th>
+                        <th>Customer</th>
+                        <th>Item</th>
+                        <th>Total</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for order in orders %}
+                    <tr>
+                        <td>{{ order.payment_reference or '-' }}</td>
+                        <td>{{ order.customer_name }}<br><small>{{ order.email }}</small></td>
+                        <td>{{ order.item_name }} ({{ order.order_type }})</td>
+                        <td>USD {{ "%.2f"|format(order.total_amount) }}</td>
+                        <td><span class="badge text-bg-{% if order.payment_status == 'paid' %}success{% elif order.payment_status == 'failed' %}danger{% else %}warning{% endif %}">{{ order.payment_status }}</span></td>
+                        <td>
+                            <form method="post" class="d-flex gap-2">
+                                {{ status_form.hidden_tag() }}
+                                <input type="hidden" name="order_id" value="{{ order.id }}">
+                                <select name="order_status" class="form-select form-select-sm">
+                                    {% for val, lbl in status_form.order_status.choices %}
+                                        <option value="{{ val }}" {% if order.order_status == val %}selected{% endif %}>{{ lbl }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button class="btn btn-sm btn-dark">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6">No orders yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

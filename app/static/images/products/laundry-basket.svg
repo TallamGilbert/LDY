@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#f7f4ff"/>
+  <ellipse cx="600" cy="300" rx="310" ry="115" fill="#8b78de"/>
+  <path d="M290 300 L350 590 C360 640,400 675,450 675 L750 675 C800 675,840 640,850 590 L910 300 Z" fill="#b7a9ef"/>
+  <ellipse cx="600" cy="300" rx="290" ry="95" fill="#9b89e5"/>
+  <g fill="#d8cff9">
+    <circle cx="450" cy="365" r="18"/>
+    <circle cx="520" cy="360" r="18"/>
+    <circle cx="590" cy="356" r="18"/>
+    <circle cx="660" cy="360" r="18"/>
+    <circle cx="730" cy="365" r="18"/>
+    <circle cx="470" cy="430" r="18"/>
+    <circle cx="540" cy="425" r="18"/>
+    <circle cx="610" cy="422" r="18"/>
+    <circle cx="680" cy="425" r="18"/>
+    <circle cx="750" cy="430" r="18"/>
+  </g>
+  <text x="260" y="740" fill="#4b3888" font-size="54" font-family="Arial, sans-serif" font-weight="700">Laundry Basket Large</text>
+</svg>

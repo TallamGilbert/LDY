@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <h1 class="h2 mb-4">Laundry Services</h1>
+        <div class="row g-3">
+            {% for service in services %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <img class="card-img-top product-img"
+                         src="{% if service.image %}{{ url_for('static', filename=service.image) }}{% else %}https://via.placeholder.com/640x420?text=Laundry+Service{% endif %}"
+                         alt="{{ service.name }}">
+                    <div class="card-body d-flex flex-column">
+                        <h5>{{ service.name }}</h5>
+                        <p class="text-muted">{{ service.description }}</p>
+                        <p class="fw-bold mt-auto">USD {{ "%.2f"|format(service.unit_price) }}</p>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('service_detail', slug=service.slug) }}" class="btn btn-outline-secondary w-50">Details</a>
+                            <a href="{{ url_for('buy_service', service_id=service.id) }}" class="btn btn-success w-50">Pay Now</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="col-12"><div class="alert alert-info">No services available now.</div></div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

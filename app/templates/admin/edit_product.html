@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-4">
+    <div class="container" style="max-width: 800px;">
+        <h1 class="h3 mb-3">Edit Product</h1>
+        <form method="post" enctype="multipart/form-data" class="card card-body shadow-sm">
+            {{ form.hidden_tag() }}
+            <div class="mb-2">{{ form.name.label(class="form-label") }}{{ form.name(class="form-control") }}</div>
+            <div class="mb-2">{{ form.slug.label(class="form-label") }}{{ form.slug(class="form-control") }}</div>
+            <div class="mb-2">{{ form.category.label(class="form-label") }}{{ form.category(class="form-select") }}</div>
+            <div class="mb-2">{{ form.short_description.label(class="form-label") }}{{ form.short_description(class="form-control") }}</div>
+            <div class="mb-2">{{ form.description.label(class="form-label") }}{{ form.description(class="form-control", rows=4) }}</div>
+            <div class="mb-2">{{ form.price.label(class="form-label") }}{{ form.price(class="form-control") }}</div>
+            <div class="mb-2">{{ form.stock_quantity.label(class="form-label") }}{{ form.stock_quantity(class="form-control") }}</div>
+            <div class="mb-2">{{ form.image.label(class="form-label") }}{{ form.image(class="form-control") }}</div>
+            <div class="form-check mb-2">{{ form.featured(class="form-check-input") }}{{ form.featured.label(class="form-check-label") }}</div>
+            <div class="form-check mb-3">{{ form.active(class="form-check-input") }}{{ form.active.label(class="form-check-label") }}</div>
+            {{ form.submit(class="btn btn-primary") }}
+        </form>
+    </div>
+</section>
+{% endblock %}
