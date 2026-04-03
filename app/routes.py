@@ -12,11 +12,17 @@ from .forms import (
     AdminLoginForm,
     ContactForm,
     OrderStatusForm,
+    ProductCheckoutForm,
     ProductForm,
+    ServiceCheckoutForm,
     ServiceForm,
 )
 from .models import CustomerOrder, Product, Service
-from .payments import initialize_paystack_payment, verify_paystack_payment
+from .payments import (
+    get_or_register_pesapal_ipn,
+    get_pesapal_transaction_status,
+    submit_pesapal_order,
+)
 
 
 def admin_required(view_func):
@@ -30,18 +36,9 @@ def admin_required(view_func):
     return wrapper
 
 
-def money_to_minor_units(amount):
-    amount_decimal = Decimal(amount)
-    return int(amount_decimal * 100)
-
-
 def generate_reference(prefix="LDY"):
     token = uuid.uuid4().hex[:10].upper()
     return f"{prefix}-{token}"
-
-
-def build_direct_checkout_email(reference):
-    return f"guest+{reference.lower()}@laundryhub.com"
 
 
 def save_uploaded_image(file_obj):
@@ -138,161 +135,30 @@ def init_routes(app):
             meta_description=service.description[:155],
         )
 
-    @app.route("/buy/product/<int:product_id>")
-    def buy_product(product_id):
-        product = Product.query.filter_by(id=product_id, active=True).first_or_404()
-        quantity = max(request.args.get("quantity", default=1, type=int) or 1, 1)
-        total_amount = Decimal(product.price) * quantity
-
-        if product.stock_quantity < quantity:
-            flash("Requested quantity is not available in stock.", "danger")
-            return redirect(url_for("shop"))
-
-        reference = generate_reference("PRD")
-        order = CustomerOrder(
-            order_type="product",
-            item_id=product.id,
-            item_name=product.name,
-            customer_name="Direct Checkout Customer",
-            email=build_direct_checkout_email(reference),
-            phone="N/A",
-            address_or_pickup_location="Not provided (direct checkout)",
-            quantity=quantity,
-            unit_price=product.price,
-            total_amount=total_amount,
-            payment_reference=reference,
-            payment_status="pending",
-            order_status="new",
-        )
-        db.session.add(order)
-        db.session.commit()
-
-        callback_url = url_for("paystack_callback", _external=True)
-        metadata = {
-            "order_id": order.id,
-            "order_type": "product",
-            "customer_name": order.customer_name,
-            "item_name": order.item_name,
-            "quantity": quantity,
-            "direct_checkout": True,
-        }
-
-        try:
-            response_data = initialize_paystack_payment(
-                email=order.email,
-                amount=money_to_minor_units(total_amount),
-                reference=reference,
-                callback_url=callback_url,
-                metadata=metadata,
-            )
-            if not response_data.get("status"):
-                raise ValueError(response_data.get("message", "Unable to initialize transaction."))
-
-            pay_data = response_data["data"]
-            order.paystack_access_code = pay_data.get("access_code")
-            order.payment_status = "initiated"
-            db.session.commit()
-            return redirect(pay_data["authorization_url"])
-        except Exception as exc:  # noqa: BLE001
-            order.payment_status = "failed"
-            db.session.commit()
-            flash(f"Payment initialization failed: {exc}", "danger")
-            return redirect(url_for("payment_failed", reference=reference))
-
-    @app.route("/buy/service/<int:service_id>")
-    def buy_service(service_id):
-        service = Service.query.filter_by(id=service_id, active=True).first_or_404()
-        quantity = max(request.args.get("quantity", default=1, type=int) or 1, 1)
-        total_amount = Decimal(service.unit_price) * quantity
-
-        reference = generate_reference("SRV")
-        order = CustomerOrder(
-            order_type="service",
-            item_id=service.id,
-            item_name=service.name,
-            customer_name="Direct Checkout Customer",
-            email=build_direct_checkout_email(reference),
-            phone="N/A",
-            address_or_pickup_location="Not provided (direct checkout)",
-            quantity=quantity,
-            unit_price=service.unit_price,
-            total_amount=total_amount,
-            payment_reference=reference,
-            payment_status="pending",
-            order_status="new",
-        )
-        db.session.add(order)
-        db.session.commit()
-
-        callback_url = url_for("paystack_callback", _external=True)
-        metadata = {
-            "order_id": order.id,
-            "order_type": "service",
-            "customer_name": order.customer_name,
-            "item_name": order.item_name,
-            "quantity": quantity,
-            "direct_checkout": True,
-        }
-
-        try:
-            response_data = initialize_paystack_payment(
-                email=order.email,
-                amount=money_to_minor_units(total_amount),
-                reference=reference,
-                callback_url=callback_url,
-                metadata=metadata,
-            )
-            if not response_data.get("status"):
-                raise ValueError(response_data.get("message", "Unable to initialize transaction."))
-
-            pay_data = response_data["data"]
-            order.paystack_access_code = pay_data.get("access_code")
-            order.payment_status = "initiated"
-            db.session.commit()
-            return redirect(pay_data["authorization_url"])
-        except Exception as exc:  # noqa: BLE001
-            order.payment_status = "failed"
-            db.session.commit()
-            flash(f"Payment initialization failed: {exc}", "danger")
-            return redirect(url_for("payment_failed", reference=reference))
-
-    @app.route("/paystack/callback")
-    def paystack_callback():
-        reference = request.args.get("reference")
-        if not reference:
-            flash("Missing payment reference.", "danger")
-            return redirect(url_for("payment_failed"))
-
-        order = CustomerOrder.query.filter_by(payment_reference=reference).first()
-        if not order:
-            flash("Order not found for this payment reference.", "danger")
-            return redirect(url_for("payment_failed"))
-
-        try:
-            verification = verify_paystack_payment(reference)
-            verified = verification.get("status") and verification.get("data", {}).get("status") == "success"
-
-            if verified:
-                order.mark_paid()
-                if order.order_type == "product":
-                    product = Product.query.get(order.item_id)
-                    if product:
-                        product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
-                db.session.commit()
-                return redirect(url_for("payment_success", reference=reference))
-
-            order.payment_status = "failed"
-            db.session.commit()
-            return redirect(url_for("payment_failed", reference=reference))
-        except Exception:  # noqa: BLE001
-            order.payment_status = "failed"
-            db.session.commit()
-            return redirect(url_for("payment_failed", reference=reference))
-
     @app.route("/payment/success")
     def payment_success():
         reference = request.args.get("reference")
         order = CustomerOrder.query.filter_by(payment_reference=reference).first() if reference else None
+
+        # If still initiated, query Pesapal for the latest status before rendering
+        if order and order.payment_status == "initiated" and order.pesapal_tracking_id:
+            try:
+                status_data = get_pesapal_transaction_status(order.pesapal_tracking_id)
+                if status_data.get("status_code") == 1:
+                    order.mark_paid()
+                    if order.order_type == "product":
+                        product = Product.query.get(order.item_id)
+                        if product:
+                            product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
+                    db.session.commit()
+                    current_app.logger.info(
+                        "payment_success: order %s confirmed paid on success page load", reference
+                    )
+            except Exception as exc:  # noqa: BLE001
+                current_app.logger.warning(
+                    "payment_success: status re-check failed for ref=%s: %s", reference, exc
+                )
+
         return render_template(
             "payment_success.html",
             order=order,
@@ -330,6 +196,277 @@ def init_routes(app):
             form=form,
             title="Contact Us",
             meta_description="Contact our laundry team for support and inquiries.",
+        )
+
+    # ------------------------------------------------------------------
+    # Pesapal checkout routes
+    # ------------------------------------------------------------------
+
+    def _split_name(full_name):
+        parts = full_name.strip().split(" ", 1)
+        return parts[0], parts[1] if len(parts) > 1 else ""
+
+    @app.route("/checkout/product/<int:product_id>", methods=["GET", "POST"])
+    def checkout_product(product_id):
+        product = Product.query.filter_by(id=product_id, active=True).first_or_404()
+        form = ProductCheckoutForm()
+        if form.validate_on_submit():
+            quantity = max(form.quantity.data or 1, 1)
+            total_amount = Decimal(product.price) * quantity
+
+            if product.stock_quantity < quantity:
+                flash("Requested quantity is not available in stock.", "danger")
+                return redirect(url_for("shop"))
+
+            reference = generate_reference("PPL")
+            order = CustomerOrder(
+                order_type="product",
+                item_id=product.id,
+                item_name=product.name,
+                customer_name=form.customer_name.data.strip(),
+                email=form.email.data.strip(),
+                phone=form.phone.data.strip(),
+                address_or_pickup_location=form.address.data.strip(),
+                quantity=quantity,
+                unit_price=product.price,
+                total_amount=total_amount,
+                payment_reference=reference,
+                payment_status="pending",
+                payment_gateway="pesapal",
+                order_status="new",
+            )
+            db.session.add(order)
+            db.session.commit()
+
+            ipn_url = url_for("pesapal_ipn", _external=True)
+            callback_url = url_for("pesapal_callback", _external=True)
+            first_name, last_name = _split_name(order.customer_name)
+
+            try:
+                notification_id = get_or_register_pesapal_ipn(ipn_url)
+                result = submit_pesapal_order(
+                    merchant_reference=reference,
+                    amount=total_amount,
+                    description=f"{product.name} x{quantity}",
+                    callback_url=callback_url,
+                    notification_id=notification_id,
+                    billing={
+                        "email_address": order.email,
+                        "phone_number": order.phone,
+                        "first_name": first_name,
+                        "last_name": last_name,
+                        "country_code": "US",
+                    },
+                )
+                if result.get("error") or not result.get("redirect_url"):
+                    raise ValueError(result.get("error", {}).get("message") or "Failed to create Pesapal order.")
+
+                order.pesapal_tracking_id = result.get("order_tracking_id")
+                order.payment_status = "initiated"
+                db.session.commit()
+                current_app.logger.info(
+                    "Checkout product: order %s initiated, redirecting to Pesapal", reference
+                )
+                return redirect(result["redirect_url"])
+            except Exception as exc:  # noqa: BLE001
+                current_app.logger.error(
+                    "Checkout product: payment init failed for ref=%s: %s", reference, exc
+                )
+                order.payment_status = "failed"
+                db.session.commit()
+                flash(f"Payment initialization failed: {exc}", "danger")
+                return redirect(url_for("payment_failed", reference=reference))
+
+        return render_template(
+            "checkout_product.html",
+            form=form,
+            product=product,
+            title=f"Buy {product.name}",
+            meta_description=product.short_description,
+        )
+
+    @app.route("/checkout/service/<int:service_id>", methods=["GET", "POST"])
+    def checkout_service(service_id):
+        service = Service.query.filter_by(id=service_id, active=True).first_or_404()
+        form = ServiceCheckoutForm()
+        if form.validate_on_submit():
+            quantity = max(form.quantity.data or 1, 1)
+            total_amount = Decimal(service.unit_price) * quantity
+
+            reference = generate_reference("PPL")
+            order = CustomerOrder(
+                order_type="service",
+                item_id=service.id,
+                item_name=service.name,
+                customer_name=form.customer_name.data.strip(),
+                email=form.email.data.strip(),
+                phone=form.phone.data.strip(),
+                address_or_pickup_location=form.pickup_location.data.strip(),
+                quantity=quantity,
+                unit_price=service.unit_price,
+                total_amount=total_amount,
+                payment_reference=reference,
+                payment_status="pending",
+                payment_gateway="pesapal",
+                order_status="new",
+            )
+            db.session.add(order)
+            db.session.commit()
+
+            ipn_url = url_for("pesapal_ipn", _external=True)
+            callback_url = url_for("pesapal_callback", _external=True)
+            first_name, last_name = _split_name(order.customer_name)
+
+            try:
+                notification_id = get_or_register_pesapal_ipn(ipn_url)
+                result = submit_pesapal_order(
+                    merchant_reference=reference,
+                    amount=total_amount,
+                    description=f"{service.name} x{quantity}",
+                    callback_url=callback_url,
+                    notification_id=notification_id,
+                    billing={
+                        "email_address": order.email,
+                        "phone_number": order.phone,
+                        "first_name": first_name,
+                        "last_name": last_name,
+                        "country_code": "US",
+                    },
+                )
+                if result.get("error") or not result.get("redirect_url"):
+                    raise ValueError(result.get("error", {}).get("message") or "Failed to create Pesapal order.")
+
+                order.pesapal_tracking_id = result.get("order_tracking_id")
+                order.payment_status = "initiated"
+                db.session.commit()
+                current_app.logger.info(
+                    "Checkout service: order %s initiated, redirecting to Pesapal", reference
+                )
+                return redirect(result["redirect_url"])
+            except Exception as exc:  # noqa: BLE001
+                current_app.logger.error(
+                    "Checkout service: payment init failed for ref=%s: %s", reference, exc
+                )
+                order.payment_status = "failed"
+                db.session.commit()
+                flash(f"Payment initialization failed: {exc}", "danger")
+                return redirect(url_for("payment_failed", reference=reference))
+
+        return render_template(
+            "checkout_service.html",
+            form=form,
+            service=service,
+            title=f"Pay for {service.name}",
+            meta_description=service.description[:155],
+        )
+
+    @app.route("/pesapal/callback")
+    def pesapal_callback():
+        """Pesapal redirects the customer here after payment."""
+        tracking_id = request.args.get("OrderTrackingId")
+        merchant_reference = request.args.get("OrderMerchantReference")
+
+        current_app.logger.info(
+            "Callback: received ref=%s tracking_id=%s", merchant_reference, tracking_id
+        )
+
+        order = CustomerOrder.query.filter_by(payment_reference=merchant_reference).first()
+        if not order or not tracking_id:
+            current_app.logger.warning(
+                "Callback: order not found for ref=%s tracking_id=%s", merchant_reference, tracking_id
+            )
+            flash("Payment reference not found.", "danger")
+            return redirect(url_for("payment_failed"))
+
+        try:
+            status_data = get_pesapal_transaction_status(tracking_id)
+            # status_code: 1=Completed, 2=Failed, 3=Reversed, 0=Pending/Invalid
+            status_code = status_data.get("status_code")
+            if status_code == 1:
+                if order.payment_status != "paid":
+                    order.mark_paid()
+                    if order.order_type == "product":
+                        product = Product.query.get(order.item_id)
+                        if product:
+                            product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
+                db.session.commit()
+                current_app.logger.info("Callback: order %s marked paid", merchant_reference)
+                return redirect(url_for("payment_success", reference=merchant_reference))
+            elif status_code == 2:
+                # Explicitly failed — mark and redirect to failure page
+                current_app.logger.warning(
+                    "Callback: order %s payment failed (status_code=2)", merchant_reference
+                )
+                order.payment_status = "failed"
+                db.session.commit()
+                return redirect(url_for("payment_failed", reference=merchant_reference))
+            else:
+                # Pending (0) or reversed (3) — leave as "initiated" so IPN can update later
+                current_app.logger.info(
+                    "Callback: order %s still pending (status_code=%s), IPN will update",
+                    merchant_reference,
+                    status_code,
+                )
+                db.session.commit()
+                return redirect(url_for("payment_success", reference=merchant_reference))
+        except Exception as exc:  # noqa: BLE001
+            current_app.logger.error(
+                "Callback: error processing ref=%s: %s", merchant_reference, exc
+            )
+            db.session.commit()
+            return redirect(url_for("payment_failed", reference=merchant_reference))
+
+    @app.route("/pesapal/ipn")
+    def pesapal_ipn():
+        """Pesapal IPN — receives GET notification when payment status changes."""
+        from flask import jsonify
+
+        tracking_id = request.args.get("orderTrackingId")
+        merchant_reference = request.args.get("orderMerchantReference")
+        notification_type = request.args.get("orderNotificationType")
+
+        current_app.logger.info(
+            "IPN: received ref=%s tracking_id=%s type=%s",
+            merchant_reference,
+            tracking_id,
+            notification_type,
+        )
+
+        order = CustomerOrder.query.filter_by(payment_reference=merchant_reference).first()
+        if not order or not tracking_id:
+            current_app.logger.warning(
+                "IPN: order not found for ref=%s tracking_id=%s", merchant_reference, tracking_id
+            )
+        elif order:
+            try:
+                status_data = get_pesapal_transaction_status(tracking_id)
+                if status_data.get("status_code") == 1 and order.payment_status != "paid":
+                    order.mark_paid()
+                    if order.order_type == "product":
+                        product = Product.query.get(order.item_id)
+                        if product:
+                            product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
+                    db.session.commit()
+                    current_app.logger.info("IPN: order %s marked paid via IPN", merchant_reference)
+                else:
+                    current_app.logger.info(
+                        "IPN: order %s status_code=%s payment_status=%s — no update needed",
+                        merchant_reference,
+                        status_data.get("status_code"),
+                        order.payment_status,
+                    )
+            except Exception as exc:  # noqa: BLE001
+                current_app.logger.error(
+                    "IPN: error processing ref=%s: %s", merchant_reference, exc
+                )
+
+        return jsonify(
+            {
+                "orderNotificationType": notification_type,
+                "orderTrackingId": tracking_id,
+                "orderMerchantReference": merchant_reference,
+                "status": "200",
+            }
         )
 
     @app.route("/admin/login", methods=["GET", "POST"])

@@ -12,7 +12,7 @@
                 <h1 class="h3">{{ service.name }}</h1>
                 <p>{{ service.description }}</p>
                 <p class="fw-bold fs-4">USD {{ "%.2f"|format(service.unit_price) }} / unit</p>
-                <a class="btn btn-success btn-lg" href="{{ url_for('buy_service', service_id=service.id) }}">Pay Now</a>
+                <a class="btn btn-success btn-lg" href="{{ url_for('checkout_service', service_id=service.id) }}">Pay Now</a>
             </div>
         </div>
     </div>

@@ -16,7 +16,7 @@
                         <p class="fw-bold mt-auto">USD {{ "%.2f"|format(service.unit_price) }}</p>
                         <div class="d-flex gap-2">
                             <a href="{{ url_for('service_detail', slug=service.slug) }}" class="btn btn-outline-secondary w-50">Details</a>
-                            <a href="{{ url_for('buy_service', service_id=service.id) }}" class="btn btn-success w-50">Pay Now</a>
+                            <a href="{{ url_for('checkout_service', service_id=service.id) }}" class="btn btn-success w-50">Pay Now</a>
                         </div>
                     </div>
                 </div>

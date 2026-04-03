@@ -1,13 +1,13 @@
 # LaundryHub Flask Website
 
-A responsive Flask website for a laundry business that sells laundry equipment and offers laundry services with direct Paystack checkout.
+A responsive Flask website for a laundry business that sells laundry equipment and offers laundry services, with Pesapal payment integration.
 
 ## Stack
 
 - Flask, Jinja2, Bootstrap 5
 - SQLAlchemy + SQLite (MySQL-ready via `DATABASE_URL`)
 - Flask-WTF CSRF forms
-- Paystack server-side integration (`requests`)
+- Pesapal v3 API (`requests`)
 
 ## Project Structure
 
@@ -68,38 +68,47 @@ flask --app app.py run --debug
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-## Paystack Configuration
+## Pesapal Configuration
 
 Set in `.env`:
 
-- `PAYSTACK_SECRET_KEY=sk_test_...`
-- `PAYSTACK_PUBLIC_KEY=pk_test_...`
+- `PESAPAL_CONSUMER_KEY=your-consumer-key`
+- `PESAPAL_CONSUMER_SECRET=your-consumer-secret`
+- `PESAPAL_ENV=sandbox` (use `live` for production)
+- `PESAPAL_CURRENCY=KES` (or `UGX`, `TZS`, etc.)
+
+Get your credentials from the Pesapal merchant portal:
+- Sandbox: https://cybqa.pesapal.com/pesapalv3
+- Live: https://merchant.pesapal.com
 
 Security notes:
 
-- Secret key is only used server-side in `app/payments.py`
-- Frontend does not initialize payments directly
-- Orders are marked as paid only after Paystack verification succeeds
+- Consumer key and secret are only used server-side in `app/payments.py`
+- The OAuth token is cached in memory and refreshed automatically before expiry
+- The IPN URL is registered with Pesapal once per app lifetime and cached in memory
+- Orders are marked as paid only after Pesapal transaction status is verified
 
-## Payment Flow (Product/Service)
+## Payment Flow
 
-1. Customer clicks `Buy Now` / `Pay Now`
-2. Customer fills checkout form
+1. Customer clicks `Buy Now` / `Pay Now` on a product or service page
+2. Customer fills in checkout form (name, email, phone, address, quantity)
 3. Backend creates order record (`pending`)
-4. Backend initializes Paystack transaction
-5. Customer is redirected to Paystack checkout URL
-6. Paystack callback hits `/paystack/callback?reference=...`
-7. Backend verifies reference with Paystack verify API
-8. On success -> order `payment_status=paid`
-9. Show receipt-like success page
+4. Backend gets a Pesapal OAuth token, registers IPN URL, submits order to Pesapal
+5. Customer is redirected to Pesapal's hosted payment page
+6. Customer pays via M-Pesa, card, or other supported method
+7. Pesapal redirects customer to `/pesapal/callback?OrderTrackingId=...`
+8. Backend queries Pesapal transaction status API to verify payment
+9. On success → order `payment_status=paid`, stock reduced
+10. Pesapal also sends a background IPN notification to `/pesapal/ipn` as a safety net
+11. Customer sees success or failed page
 
 ## Admin Access
 
 - Login: `/admin/login`
 - Credentials from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`)
-- Manage products/services/orders in admin pages
+- Manage products, services, and orders in admin pages
 
-## Routes Included
+## Routes
 
 Public:
 
@@ -108,9 +117,10 @@ Public:
 - `/services`
 - `/product/<slug>`
 - `/service/<slug>`
-- `/buy/product/<int:product_id>`
-- `/buy/service/<int:service_id>`
-- `/paystack/callback`
+- `/checkout/product/<int:product_id>`
+- `/checkout/service/<int:service_id>`
+- `/pesapal/callback`
+- `/pesapal/ipn`
 - `/payment/success`
 - `/payment/failed`
 - `/about`
@@ -124,17 +134,17 @@ Admin:
 - `/admin/services`
 - `/admin/orders`
 
-## Testing Successful and Failed Payments
+## Testing Payments
 
-Use Paystack test keys and test cards.
+Use Pesapal sandbox credentials and sandbox test cards.
 
-1. Start app locally.
-2. Buy a product/service and continue to Paystack test checkout.
-3. Complete payment with a Paystack test card to confirm success page and `paid` status.
-4. Cancel payment or use a failing test card to confirm failed page and `failed` status.
-5. Confirm status changes in `/admin/orders`.
+1. Set `PESAPAL_ENV=sandbox` in `.env`
+2. Start app locally
+3. Buy a product or service and complete payment on the Pesapal sandbox page
+4. Confirm success page and `paid` status in `/admin/orders`
+5. Use a failing card or cancel to confirm the failed page and `failed` status
 
-## MySQL Migration Later
+## MySQL Migration
 
 When moving to MySQL, only change `DATABASE_URL` in `.env`:
 
@@ -147,4 +157,3 @@ Then run:
 ```bash
 flask --app app.py db upgrade
 ```
-# LDY

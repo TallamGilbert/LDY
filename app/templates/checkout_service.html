@@ -27,4 +27,18 @@
         </div>
     </div>
 </section>
+{% block scripts %}
+<script>
+  (function () {
+    var unitPrice = parseFloat("{{ service.unit_price }}");
+    var qtyInput = document.getElementById("quantityInput");
+    var totalEl = document.getElementById("computedTotal");
+    if (!qtyInput || !totalEl) return;
+    qtyInput.addEventListener("input", function () {
+      var qty = Math.max(parseInt(this.value) || 1, 1);
+      totalEl.textContent = (unitPrice * qty).toFixed(2);
+    });
+  })();
+</script>
+{% endblock %}
 {% endblock %}

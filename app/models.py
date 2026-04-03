@@ -43,6 +43,8 @@ class CustomerOrder(db.Model):
     total_amount = db.Column(db.Numeric(10, 2), nullable=False)
     payment_reference = db.Column(db.String(80), unique=True, nullable=True, index=True)
     paystack_access_code = db.Column(db.String(120), nullable=True)
+    pesapal_tracking_id = db.Column(db.String(120), nullable=True, index=True)
+    payment_gateway = db.Column(db.String(20), default="pesapal", nullable=False)
     payment_status = db.Column(db.String(20), default="pending", nullable=False, index=True)
     order_status = db.Column(db.String(20), default="new", nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

@@ -16,10 +16,10 @@ class Config:
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "")
-    PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
-    PAYSTACK_BASE_URL = "https://api.paystack.co"
-    PAYSTACK_CURRENCY = os.getenv("PAYSTACK_CURRENCY", "")
+    PESAPAL_CONSUMER_KEY = os.getenv("PESAPAL_CONSUMER_KEY", "")
+    PESAPAL_CONSUMER_SECRET = os.getenv("PESAPAL_CONSUMER_SECRET", "")
+    PESAPAL_ENV = os.getenv("PESAPAL_ENV", "sandbox")  # "sandbox" or "live"
+    PESAPAL_CURRENCY = os.getenv("PESAPAL_CURRENCY", "USD")
 
     ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")

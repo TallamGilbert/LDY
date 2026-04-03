@@ -19,7 +19,7 @@ class ProductCheckoutForm(FlaskForm):
     phone = StringField("Phone", validators=[DataRequired(), Length(max=30)])
     address = TextAreaField("Delivery Address", validators=[DataRequired(), Length(max=255)])
     quantity = IntegerField("Quantity", validators=[DataRequired(), NumberRange(min=1)], default=1)
-    submit = SubmitField("Proceed to Paystack")
+    submit = SubmitField("Pay Now")
 
 
 class ServiceCheckoutForm(FlaskForm):
@@ -28,7 +28,7 @@ class ServiceCheckoutForm(FlaskForm):
     phone = StringField("Phone", validators=[DataRequired(), Length(max=30)])
     pickup_location = TextAreaField("Pickup Location", validators=[DataRequired(), Length(max=255)])
     quantity = IntegerField("Quantity", validators=[DataRequired(), NumberRange(min=1)], default=1)
-    submit = SubmitField("Proceed to Paystack")
+    submit = SubmitField("Pay Now")
 
 
 class ContactForm(FlaskForm):

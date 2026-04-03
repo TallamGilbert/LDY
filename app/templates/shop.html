@@ -34,7 +34,7 @@
                         <p class="fw-bold mt-auto">USD {{ "%.2f"|format(product.price) }}</p>
                         <div class="d-flex gap-2">
                             <a href="{{ url_for('product_detail', slug=product.slug) }}" class="btn btn-outline-secondary w-50">Details</a>
-                            <a href="{{ url_for('buy_product', product_id=product.id) }}" class="btn btn-primary w-50">Buy Now</a>
+                            <a href="{{ url_for('checkout_product', product_id=product.id) }}" class="btn btn-primary w-50">Buy Now</a>
                         </div>
                     </div>
                 </div>
