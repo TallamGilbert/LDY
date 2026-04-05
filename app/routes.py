@@ -143,17 +143,29 @@ def init_routes(app):
         # If still initiated, query Pesapal for the latest status before rendering
         if order and order.payment_status == "initiated" and order.pesapal_tracking_id:
             try:
-                status_data = get_pesapal_transaction_status(order.pesapal_tracking_id)
-                if status_data.get("status_code") == 1:
-                    order.mark_paid()
-                    if order.order_type == "product":
-                        product = Product.query.get(order.item_id)
-                        if product:
-                            product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
-                    db.session.commit()
-                    current_app.logger.info(
-                        "payment_success: order %s confirmed paid on success page load", reference
-                    )
+                # Re-fetch with row lock to prevent race with IPN/callback
+                order = CustomerOrder.query.with_for_update().filter_by(
+                    payment_reference=reference
+                ).first()
+                if order and order.payment_status == "initiated":
+                    status_data = get_pesapal_transaction_status(order.pesapal_tracking_id)
+                    if status_data.get("status_code") == 1:
+                        paid_amount = Decimal(str(status_data.get("amount", 0)))
+                        if paid_amount < order.total_amount:
+                            current_app.logger.error(
+                                "payment_success: amount mismatch for ref=%s: expected %s, paid %s",
+                                reference, order.total_amount, paid_amount,
+                            )
+                        else:
+                            order.mark_paid()
+                            if order.order_type == "product":
+                                product = Product.query.with_for_update().get(order.item_id)
+                                if product:
+                                    product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
+                            db.session.commit()
+                            current_app.logger.info(
+                                "payment_success: order %s confirmed paid on success page load", reference
+                            )
             except Exception as exc:  # noqa: BLE001
                 current_app.logger.warning(
                     "payment_success: status re-check failed for ref=%s: %s", reference, exc
@@ -255,11 +267,13 @@ def init_routes(app):
                         "phone_number": order.phone,
                         "first_name": first_name,
                         "last_name": last_name,
-                        "country_code": "US",
+                        "country_code": current_app.config.get("PESAPAL_COUNTRY_CODE", "KE"),
                     },
                 )
                 if result.get("error") or not result.get("redirect_url"):
-                    raise ValueError(result.get("error", {}).get("message") or "Failed to create Pesapal order.")
+                    err = result.get("error")
+                    err_msg = err.get("message") if isinstance(err, dict) else str(err) if err else None
+                    raise ValueError(err_msg or "Failed to create Pesapal order.")
 
                 order.pesapal_tracking_id = result.get("order_tracking_id")
                 order.payment_status = "initiated"
@@ -274,7 +288,7 @@ def init_routes(app):
                 )
                 order.payment_status = "failed"
                 db.session.commit()
-                flash(f"Payment initialization failed: {exc}", "danger")
+                flash("Payment initialization failed. Please try again or contact support.", "danger")
                 return redirect(url_for("payment_failed", reference=reference))
 
         return render_template(
@@ -330,11 +344,13 @@ def init_routes(app):
                         "phone_number": order.phone,
                         "first_name": first_name,
                         "last_name": last_name,
-                        "country_code": "US",
+                        "country_code": current_app.config.get("PESAPAL_COUNTRY_CODE", "KE"),
                     },
                 )
                 if result.get("error") or not result.get("redirect_url"):
-                    raise ValueError(result.get("error", {}).get("message") or "Failed to create Pesapal order.")
+                    err = result.get("error")
+                    err_msg = err.get("message") if isinstance(err, dict) else str(err) if err else None
+                    raise ValueError(err_msg or "Failed to create Pesapal order.")
 
                 order.pesapal_tracking_id = result.get("order_tracking_id")
                 order.payment_status = "initiated"
@@ -349,7 +365,7 @@ def init_routes(app):
                 )
                 order.payment_status = "failed"
                 db.session.commit()
-                flash(f"Payment initialization failed: {exc}", "danger")
+                flash("Payment initialization failed. Please try again or contact support.", "danger")
                 return redirect(url_for("payment_failed", reference=reference))
 
         return render_template(
@@ -370,7 +386,9 @@ def init_routes(app):
             "Callback: received ref=%s tracking_id=%s", merchant_reference, tracking_id
         )
 
-        order = CustomerOrder.query.filter_by(payment_reference=merchant_reference).first()
+        order = CustomerOrder.query.with_for_update().filter_by(
+            payment_reference=merchant_reference
+        ).first()
         if not order or not tracking_id:
             current_app.logger.warning(
                 "Callback: order not found for ref=%s tracking_id=%s", merchant_reference, tracking_id
@@ -384,9 +402,17 @@ def init_routes(app):
             status_code = status_data.get("status_code")
             if status_code == 1:
                 if order.payment_status != "paid":
+                    paid_amount = Decimal(str(status_data.get("amount", 0)))
+                    if paid_amount < order.total_amount:
+                        current_app.logger.error(
+                            "Callback: amount mismatch for ref=%s: expected %s, paid %s",
+                            merchant_reference, order.total_amount, paid_amount,
+                        )
+                        db.session.commit()
+                        return redirect(url_for("payment_failed", reference=merchant_reference))
                     order.mark_paid()
                     if order.order_type == "product":
-                        product = Product.query.get(order.item_id)
+                        product = Product.query.with_for_update().get(order.item_id)
                         if product:
                             product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
                 db.session.commit()
@@ -400,15 +426,23 @@ def init_routes(app):
                 order.payment_status = "failed"
                 db.session.commit()
                 return redirect(url_for("payment_failed", reference=merchant_reference))
+            elif status_code == 0:
+                # Invalid/cancelled — user did not complete payment
+                current_app.logger.warning(
+                    "Callback: order %s cancelled or invalid (status_code=0)", merchant_reference
+                )
+                order.payment_status = "failed"
+                db.session.commit()
+                return redirect(url_for("payment_failed", reference=merchant_reference))
             else:
-                # Pending (0) or reversed (3) — leave as "initiated" so IPN can update later
+                # Reversed (3) — leave as "initiated" so IPN can update later
                 current_app.logger.info(
-                    "Callback: order %s still pending (status_code=%s), IPN will update",
+                    "Callback: order %s reversed (status_code=%s), IPN will update",
                     merchant_reference,
                     status_code,
                 )
                 db.session.commit()
-                return redirect(url_for("payment_success", reference=merchant_reference))
+                return redirect(url_for("payment_failed", reference=merchant_reference))
         except Exception as exc:  # noqa: BLE001
             current_app.logger.error(
                 "Callback: error processing ref=%s: %s", merchant_reference, exc
@@ -421,9 +455,9 @@ def init_routes(app):
         """Pesapal IPN — receives GET notification when payment status changes."""
         from flask import jsonify
 
-        tracking_id = request.args.get("orderTrackingId")
-        merchant_reference = request.args.get("orderMerchantReference")
-        notification_type = request.args.get("orderNotificationType")
+        tracking_id = request.args.get("OrderTrackingId")
+        merchant_reference = request.args.get("OrderMerchantReference")
+        notification_type = request.args.get("OrderNotificationType")
 
         current_app.logger.info(
             "IPN: received ref=%s tracking_id=%s type=%s",
@@ -432,22 +466,33 @@ def init_routes(app):
             notification_type,
         )
 
-        order = CustomerOrder.query.filter_by(payment_reference=merchant_reference).first()
-        if not order or not tracking_id:
+        order = CustomerOrder.query.with_for_update().filter_by(
+            payment_reference=merchant_reference
+        ).first()
+        if not order or not order.pesapal_tracking_id:
             current_app.logger.warning(
-                "IPN: order not found for ref=%s tracking_id=%s", merchant_reference, tracking_id
+                "IPN: order not found or missing tracking_id for ref=%s incoming_tracking_id=%s",
+                merchant_reference, tracking_id,
             )
-        elif order:
+        else:
             try:
-                status_data = get_pesapal_transaction_status(tracking_id)
+                # Always use the stored tracking ID — never trust the incoming param
+                status_data = get_pesapal_transaction_status(order.pesapal_tracking_id)
                 if status_data.get("status_code") == 1 and order.payment_status != "paid":
-                    order.mark_paid()
-                    if order.order_type == "product":
-                        product = Product.query.get(order.item_id)
-                        if product:
-                            product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
-                    db.session.commit()
-                    current_app.logger.info("IPN: order %s marked paid via IPN", merchant_reference)
+                    paid_amount = Decimal(str(status_data.get("amount", 0)))
+                    if paid_amount < order.total_amount:
+                        current_app.logger.error(
+                            "IPN: amount mismatch for ref=%s: expected %s, paid %s",
+                            merchant_reference, order.total_amount, paid_amount,
+                        )
+                    else:
+                        order.mark_paid()
+                        if order.order_type == "product":
+                            product = Product.query.with_for_update().get(order.item_id)
+                            if product:
+                                product.stock_quantity = max(product.stock_quantity - order.quantity, 0)
+                        db.session.commit()
+                        current_app.logger.info("IPN: order %s marked paid via IPN", merchant_reference)
                 else:
                     current_app.logger.info(
                         "IPN: order %s status_code=%s payment_status=%s — no update needed",
